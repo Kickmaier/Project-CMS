@@ -1,0 +1,35 @@
+﻿@typeparam TItem
+
+<div class="menu-edit-form-wrapper" @onclick:stopPropagation="true">
+    @if (Item != null)
+    {
+        <EditForm Model="@Item" OnValidSubmit="HandleSubmit">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+            <div class="menu-edit-fields">
+                @RenderFields(Item)
+            </div>
+
+            <div class="menu-edit-actions">
+                <button type="submit" class="menu-btn-save">
+                    @(IsCreate ? "Skapa" : "Spara")
+                </button>
+            </div>
+        </EditForm>
+    }
+</div>
+
+@code {
+    [Parameter] public TItem? Item { get; set; }
+    [Parameter] public bool IsCreate { get; set; } = false;
+    [Parameter] public RenderFragment<TItem> RenderFields { get; set; } = null!;
+    [Parameter] public EventCallback<TItem> OnValidSave { get; set; }
+
+    private async Task HandleSubmit()
+    {
+        if (Item != null)
+        {
+            await OnValidSave.InvokeAsync(Item);
+        }
+    }
+}

@@ -1,5 +1,9 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Iosevka+Charon:ital,wght@0,300%3B0,400%3B0,500%3B0,700%3B1,300%3B1,400%3B1,500%3B1,700&family=Quicksand:wght@300..700&display=swap');
+
+
 html, body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-family: 'Quicksand', sans-serif !important
 }
 
 a, .btn-link {
@@ -58,3 +62,16 @@ h1:focus {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+
+.account-form-container .btn-primary,
+button[type="submit"].btn-primary {
+    background: linear-gradient(#11e8e8, #22e8bc, #20eba0);
+    border-color: #00adb5 !important;
+    color: #ffffff !important;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+    button[type="submit"].btn-primary:hover {
+        background-color: #00cbd3 !important;
+        border-color: #00cbd3 !important;
+    }

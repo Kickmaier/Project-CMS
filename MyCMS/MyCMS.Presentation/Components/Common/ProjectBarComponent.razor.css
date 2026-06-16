@@ -1,0 +1,28 @@
+﻿.project-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 0px;
+    width: 15vW;
+}
+
+.menu-field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 100%;
+}
+
+    .menu-field-group label {
+        font-size: 0.75rem;
+        font-weight: bold;
+        color: #495057;
+    }
+
+.menu-edit-input {
+    width: 100%;
+    padding: 4px 6px;
+    font-size: 0.85rem;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    box-sizing: border-box;
+}

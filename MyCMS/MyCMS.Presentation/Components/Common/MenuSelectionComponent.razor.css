@@ -1,0 +1,182 @@
+﻿.menu-section {
+    margin-bottom: 0px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background-color: #fdfdfd;
+}
+
+.menu-header {
+    background-color: #f1f1f1;
+    padding: 10px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    font-weight: bold;
+    user-select: none;
+}
+
+.menu-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.menu-item {
+    padding: 8px 12px;
+    border-bottom: 1px solid #eee;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.menu-item:hover {
+    background-color: #f5f5f5;
+}
+
+.menu-item-active {
+    background-color: #e9ecef;
+    border-left: 4px solid #007bff;
+}
+
+.menu-text-muted {
+    padding: 10px;
+    color: #6c757d;
+    font-style: italic;
+}
+
+.menu-edit-container {
+    width: 100%;
+}
+
+.menu-create-area {
+    background-color: #f8f9fa;
+}
+
+.menu-create-header {
+    padding: 8px;
+    border-top: 1px solid #ddd;
+    font-size: 0.8rem;
+    font-weight: bold;
+    color: #007bff;
+    cursor: pointer;
+    text-align: center;
+    user-select: none;
+}
+
+.menu-create-header:hover {
+    background-color: #e2e6ea;
+}
+
+.menu-create-content {
+    background-color: #ffffff;
+    border-top: 1px solid #eee;
+    padding: 4px;
+}
+
+.menu-create-form {
+    display: flex;
+    padding: 8px;
+    gap: 5px;
+    border-top: 1px solid #ddd;
+}
+
+.menu-input {
+    flex: 1;
+    padding: 4px;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+}
+
+.menu-button {
+    padding: 4px 8px;
+    background-color: #28a745;
+    color: white;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+}
+.menu-edit-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 5px;
+}
+
+.field-row {
+    display: flex;
+    flex-direction: column;
+}
+
+.field-row label {
+    font-size: 0.7rem;
+    color: #666;
+    margin-bottom: 2px;
+}
+
+.menu-edit-input {
+    padding: 6px;
+    border: 1px solid #ced4da;
+    border-radius: 4px;
+}
+
+.menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid #eee;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    min-height: 40px;
+}
+
+.menu-item-button {
+    flex-grow: 1;
+    font-weight: 500;
+}
+
+.edit-trigger {
+    background: none;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    padding: 2px 8px;
+    margin-left: 10px;
+    color: #666;
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+
+    .edit-trigger:hover {
+        background-color: #e9ecef;
+        color: #007bff;
+    }
+
+.menu-edit-container {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 5px 0;
+}
+
+.cancel-edit-btn {
+    background: none;
+    border: none;
+    color: #dc3545;
+    font-size: 0.75rem;
+    text-decoration: underline;
+    cursor: pointer;
+    align-self: flex-end;
+}
+
+.menu-item-actions {
+    display: flex;
+    gap: 5px;
+    margin-left: auto;
+}
+
+.delete-trigger {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #ff4d4d;
+}

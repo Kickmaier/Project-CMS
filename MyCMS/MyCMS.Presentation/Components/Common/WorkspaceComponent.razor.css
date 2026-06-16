@@ -1,0 +1,62 @@
+﻿.workspace-wrapper {
+    display: flex;
+    flex-direction: column;
+    height: 78vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.toolbar {
+    height: auto;
+    padding: 10px;
+    background: #eee;
+    border-bottom: 1px solid #ccc;
+    display: flex; 
+    justify-content: space-between;
+    
+}
+.editor-area {
+    flex-grow: 2;
+    padding: 20px;
+    width: 100%;
+    height:auto;
+    flex-shrink:0;
+    border:dashed;
+    resize: none;
+    font-family: monospace;
+    outline: none;
+}
+
+.preview-area {
+    background-color: var(--bg-color);
+    font-family: var(--font-family);
+    flex-grow: 1;
+    height: 75%;
+    overflow-y: auto;
+    background: #f9f9f9;
+    border-top: 2px solid #ccc;
+    padding: 15px;
+    white-space: pre-line;
+}
+
+.status-indicator {
+    flex-grow: 2;
+    margin-right: 5;
+    font-size: 0.8em;
+    color: #666;
+}
+.toolbar-left {
+    display: flex;
+    gap: 5px;
+    margin-right: auto;
+}
+.toolbar-right {
+    display: flex;
+    margin-left: auto;
+    }
+.save-button {
+    margin-right: 5px;
+}
+.title-text {
+    margin: 0;
+}

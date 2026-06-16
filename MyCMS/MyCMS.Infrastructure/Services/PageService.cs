@@ -1,4 +1,5 @@
-﻿using System.Net.Http.Json;
+﻿using Microsoft.Extensions.Http;
+using System.Net.Http.Json;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -12,79 +13,51 @@ namespace MyCMS.Infrastructure.Services
     public class PageService : IPageService
     {
         private readonly HttpClient _httpClient;
-        private const string BaseUrl = "/api/pages";
-        public PageService(HttpClient httpClient)
+        private readonly string _baseUrl = "api/pages";
+        private readonly IIdentityService _identity;
+
+        public PageService(HttpClient httpClient, IIdentityService identity)
         {
             _httpClient = httpClient;
-        }
-        public async Task<PageDto> GetPageByIdAsync(int Id)
-        {
-            try
-            {
-                var response = await _httpClient.GetFromJsonAsync<PageDto>($"{BaseUrl}/{Id}");
-                return response ?? new PageDto();
-            }
-            catch
-            {
-                return new PageDto();
-            }
-        }
-        public async Task<IEnumerable<PageDto>> GetPagesByUserId(string userId)
-        {
-            try
-            {
-                var response = await _httpClient.GetFromJsonAsync<IEnumerable<PageDto>>($"{BaseUrl}?userId={userId}");
-                return response ?? Enumerable.Empty<PageDto>();
-            }
-            catch
-            {
-                return Enumerable.Empty<PageDto>();
-            }
+            _identity = identity;
         }
 
-        public async Task<PageDto> CreatePage(PageDto pageDto)
+        public async Task<PageDto> GetByIdAsync(int id)
         {
-            if (pageDto == null)
-            {
-                return new PageDto();
-            }
-            try
-            {
-                var response = await _httpClient.PostAsJsonAsync(BaseUrl, pageDto);
-                response.EnsureSuccessStatusCode();
-                var createPage = await response.Content.ReadFromJsonAsync<PageDto>();
-                return createPage;
-            }
-            catch
-            {
-                return new PageDto();
-            }
+            var userId = await _identity.GetUserIdAsync();
+            var response = await _httpClient.GetFromJsonAsync<PageDto>($"{_baseUrl}/{id}?userId={userId}");
+            return response ?? throw new InvalidOperationException("Kunde inte hämta sida från Api");
         }
-        public async Task<PageDto> UpdatePageAsync(PageDto pageDto, int Id)
+        public async Task<IEnumerable<PageDto>> GetAllAsync()
         {
-            try
-            {
-                var response = await _httpClient.PutAsJsonAsync($"{BaseUrl}/{Id}", pageDto);
-                response.EnsureSuccessStatusCode();
-                var updatePage = await response.Content.ReadFromJsonAsync<PageDto>();
-                return updatePage;
-            }
-            catch
-            {
-                return new PageDto();
-            }
+            var userId = await _identity.GetUserIdAsync();
+            var response = await _httpClient.GetFromJsonAsync<IEnumerable<PageDto>>($"{_baseUrl}?userId={userId}");
+                return response ?? Enumerable.Empty<PageDto>();        
         }
-        public async Task<bool> DeletePage(int Id)
+        public async Task<PageDto> CreatePageAsync(PageDto pageDto)
         {
-            try
-            {
-                var response = await _httpClient.DeleteAsync($"{BaseUrl}/{Id}");
-                return response.IsSuccessStatusCode;
-            }
-            catch
-            {
-                return false;
-            }
+
+            if (pageDto == null) { throw new ArgumentNullException(nameof(PageDto)); }
+            var userId = await _identity.GetUserIdAsync();
+            var response = await _httpClient.PostAsJsonAsync($"{_baseUrl}?userId={userId}", pageDto);
+            response.EnsureSuccessStatusCode();
+            var createPage = await response.Content.ReadFromJsonAsync<PageDto>();
+            return createPage ?? throw new InvalidOperationException("Api kunde inte skapa sida");
+
+        }
+        public async Task<PageDto> UpdateAsync(PageDto pageDto)
+        {
+            var userId = await _identity.GetUserIdAsync();
+            var response = await _httpClient.PutAsJsonAsync($"{_baseUrl}/{pageDto.Id}?userId={userId}", pageDto);
+            response.EnsureSuccessStatusCode();
+            var updatePage = await response.Content.ReadFromJsonAsync<PageDto>();
+            return updatePage ?? throw new InvalidOperationException("Api kunde inte updatera data");
+        }
+        public async Task<bool> Delete(int id)
+        {
+            var userId = await _identity.GetUserIdAsync();
+            var response = await _httpClient.DeleteAsync($"{_baseUrl}/{id}?userId={userId}");
+            return response.IsSuccessStatusCode;
         }
     }
 }

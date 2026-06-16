@@ -2,5 +2,5 @@
   <Project Path="MyCMS.Application/MyCMS.Application.csproj" />
   <Project Path="MyCMS.Domain/MyCMS.Domain.csproj" />
   <Project Path="MyCMS.Infrastructure/MyCMS.Infrastructure.csproj" />
-  <Project Path="MyCMS.Presentation.New/MyCMS.Presentation.csproj" Id="11a9558e-c259-4999-a43f-5736ad5cf2d5" />
+  <Project Path="MyCMS.Presentation/MyCMS.Presentation.csproj" Id="02157072-5c7d-4506-9979-7cda8528f213" />
 </Solution>

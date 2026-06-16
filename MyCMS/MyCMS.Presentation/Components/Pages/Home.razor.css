@@ -1,0 +1,60 @@
+﻿.cms-layout{
+    display:flex;
+    flex-direction:row;
+    width: 100%;
+    height: 100%;
+    overflow:hidden;
+}
+.workspace-main-container {
+    display: flex;
+    height: calc(100vh - 60px);
+}
+
+.sidebar-panel {
+    width: 220px;
+    border-right: 2px solid #333;
+    padding: 15px;
+    flex-shrink: 0;
+    background-color: #f4f4f4;
+    overflow-y: auto;
+}
+.cms-workspace {
+    flex-grow: 1;
+    padding: 20px;
+    background-color: #fff;
+}
+
+.canvas {
+    border: 1px solid #ccc;
+    padding: 40px;
+    height: 100%;
+    box-shadow: 0 0 10px rgba(0,0,0,0.05);
+}
+
+.canvas-empty {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: 100%;
+    color: #999;
+}
+
+.error-message {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 15px;
+    margin-right: 15px;
+}
+
+.error-content {
+    margin-right: 15px;
+}
+
+.error-button{
+    justify-content : right;
+}

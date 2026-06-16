@@ -1,0 +1,94 @@
+﻿@using MyCMS.Application.DTOs
+@using MyCMS.Infrastructure.Interfaces
+@inject IPageService PageService
+@inject IPageTemplateService TemplateService
+@inject IAppStateService State
+
+<div class="nav-builder-container">
+    <h4>Menyhantering</h4>
+    @if (allPagesInProject == null)
+    {
+        <p>Laddar...</p>
+    }
+    else
+    {
+        @foreach (var template in allTemplates)
+        {
+            <div class="template-group">
+                <h5>@template.Name</h5>
+                
+                @foreach (var item in allPagesInProject.Where(p => p.PageTemplateId == template.Id))
+                {
+                    <div class="nav-builder-row">
+                        <span>@item.Title</span>
+                        <input type="checkbox" checked="@item.IsInNavMenu" 
+                               @onchange="() => ToggleMenuStatus(item)" />
+                    </div>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private List<PageTemplateDto> allTemplates = new();
+    private List<PageDto> allPagesInProject = new();
+    private List<PageDto> navList = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (State.SelectedProject != null)
+        {
+            var allTemplatesFromApi = await TemplateService.GetAllAsync();
+            var allPagesFromApi = await PageService.GetAllAsync();
+
+            allTemplates = allTemplatesFromApi
+                .Where(t => t.ProjectId == State.SelectedProject.Id)
+                .ToList();
+
+            var templateIds = allTemplates.Select(t => t.Id).ToList();
+
+            allPagesInProject = allPagesFromApi
+                .Where(p => templateIds.Contains(p.PageTemplateId))
+                .Where(p => p.UserId == State.SelectedProject.UserId)
+                .ToList();
+
+            navList = allPagesInProject
+                .Where(p => p.IsInNavMenu)
+                .OrderBy(p => p.NavOrdet ?? int.MaxValue)
+                .ToList();
+        }
+    }
+
+    private async Task ToggleMenuStatus(PageDto page)
+    {
+        page.IsInNavMenu = !page.IsInNavMenu;
+
+        if (page.IsInNavMenu)
+        {
+            navList.Add(page);
+            page.NavOrdet = navList.Count - 1;
+        }
+        else
+        {
+            navList.Remove(page);
+            page.NavOrdet = null;
+        }
+
+        await PageService.UpdateAsync(page);
+        await SyncListOrderToDatabase();
+    }
+
+    private async Task SyncListOrderToDatabase()
+    {
+        for (int i = 0; i < navList.Count; i++)
+        {
+            if (navList[i].NavOrdet != i)
+            {
+                navList[i].NavOrdet = i;
+                await PageService.UpdateAsync(navList[i]);
+            }
+        }
+        StateHasChanged();
+    }
+}

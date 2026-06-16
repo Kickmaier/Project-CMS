@@ -8,7 +8,7 @@
     <ResourcePreloader />
     <link rel="stylesheet" href="@Assets["lib/bootstrap/dist/css/bootstrap.min.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
-    <link rel="stylesheet" href="@Assets["MyCMS.Presentation.New.styles.css"]" />
+    <link rel="stylesheet" href="@Assets["MyCMS.Presentation.styles.css"]" />
     <ImportMap />
     <link rel="icon" type="image/png" href="favicon.png" />
     <HeadOutlet />
@@ -17,37 +17,9 @@
 <body>
     <Routes />
     <ReconnectModal />
+    <script src="js/editor.js"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
-    <script>
-        window.submitLoginWithFetch = function (apiUrl, email, password, dotNetHelper) {
-        console.log("JavaScript anropas för inloggning mot: " + apiUrl);
-        fetch(apiUrl + '/login?useCookies=true', {
-        method: 'POST',
-        headers: {
-        'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-        email: email,
-        password: password,
-        twoFactorCode: "",
-        twoFactorRecoveryCode: ""
-        }),
-        credentials: 'include'
-        })
-        .then(response => {
-        if (response.ok) {
-        window.location.href = '/';
-        } else {
-        dotNetHelper.invokeMethodAsync('MyCMS', 'LoginError', 'Error: Invalid Login attempt');
-        }
-        })
-        .catch(error => {
-        console.error("Fetch-fel fångat i JS:", error);
-        });
-        };
-    </script>
     <script src="@Assets["Components/Account/Shared/PasskeySubmit.razor.js"]" type="module"></script>
-
 </body>
 
 </html>

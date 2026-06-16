@@ -1,7 +1,111 @@
 ﻿@page "/"
+@rendermode InteractiveServer
+@inject IAppStateService State
 @attribute [Authorize]
-<PageTitle>Home</PageTitle>
+@inject IPageService PageService
+@inject NotificationService Notifier
+@inject NavigationManager NavigationManager
+@implements IDisposable
 
-<h1>Hello, world!</h1>
+<div class="cms-layout">
+    
 
-Welcome to your new app.
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger error-message" >
+                <span class="message-content">
+            <strong>Systemfel:</strong> @errorMessage
+               
+            </span>
+        <button class="btn btn-outline-danger btn-sm error-button" @onclick="ReloadPage">
+            Försök igen
+        </button>
+            
+        </div>
+           
+    }
+
+    <div class="cms-sidebar">
+    <ProjectBarComponent OnProjectSelected="HandleProjectSelected" OnPageSelected="HandlePageSelected" />
+    </div>
+
+    <div class="cms-workspace">
+        @if (isLoadingPage)
+        {
+            <p>Hämtar siddata...</p>
+        }
+        else if (activePage != null)
+        {
+            <h3>Redigera: @activePage.Title</h3>
+            <hr />
+            <WorkspaceComponent Page="activePage" />
+        }
+        else if (selectedProject != null)
+        {
+            <h3>@selectedProject.Name</h3>
+            <p class="workspace-empty-text">Välj en sidosmall och en specifik sida i menyn till vänster för att börja arbeta.</p>
+        }
+        else
+        {
+            <h3>Arbetsyta</h3>
+            <p class="workspace-empty-text">Välj ett projekt i listan till vänster för att komma igång.</p>
+        }
+    </div>
+
+</div>
+
+@code {
+    private ProjectDto? selectedProject;
+    private PageDto? activePage;
+    private bool isLoadingPage = false;
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        NotificationService.OnError += ShowError;
+        errorMessage = Notifier.CurrentError;
+    }
+
+    private void HandleProjectSelected(ProjectDto project)
+    {
+        selectedProject = project;
+        activePage = null; 
+        StateHasChanged();
+    }
+
+    private async Task HandlePageSelected(PageDto page)
+    {
+        isLoadingPage = true;
+        StateHasChanged();
+
+        try
+        {
+            activePage = await PageService.GetByIdAsync(page.Id);
+        }
+        finally
+        {
+            isLoadingPage = false;
+            StateHasChanged();
+        }
+
+    }
+
+    private void ShowError(string msg)
+    {
+        InvokeAsync(() =>
+        {
+            errorMessage = msg;
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        NotificationService.OnError -= ShowError;
+    }
+
+    private void ReloadPage()
+    {
+        NavigationManager.NavigateTo(NavigationManager.Uri, forceLoad: true);
+    }
+}

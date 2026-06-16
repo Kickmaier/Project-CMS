@@ -4,10 +4,10 @@ namespace MyCMS.Infrastructure.Interfaces
 {
     public interface IPageService
     {
-        Task<PageDto> CreatePage(PageDto pageDto);
-        Task<bool> DeletePage(int Id);
-        Task<PageDto> GetPageByIdAsync(int Id);
-        Task<IEnumerable<PageDto>> GetPagesByUserId(string userId);
-        Task<PageDto> UpdatePageAsync(PageDto pageDto, int Id);
+        Task<PageDto> CreatePageAsync(PageDto pageDto);
+        Task<bool> Delete(int Id);
+        Task<PageDto> GetByIdAsync(int Id);
+        Task<IEnumerable<PageDto>> GetAllAsync();
+        Task<PageDto> UpdateAsync(PageDto pageDto);
     }
 }

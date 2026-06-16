@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <UserSecretsId>aspnet-MyCMS_Presentation_New-61ddf535-6187-42f4-8405-1fb5c2d20b0e</UserSecretsId>
+    <UserSecretsId>aspnet-MyCMS_Presentation-136efbd9-6f73-4791-9857-5b08745e94c3</UserSecretsId>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
   </PropertyGroup>
 

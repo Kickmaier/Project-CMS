@@ -1,0 +1,141 @@
+﻿@* @using System.Timers *@
+@* @implements IDisposable *@
+@inject IPageService PageService
+@inject IJSRuntime JS
+
+<div class="workspace-wrapper">
+    @if(SelectedTemplaet != null)
+    {
+        <div class="preview-area" styel="
+            --bg-color: @SelectedTemplaet.BackgroundColor;
+            --font-style: @SelectedTemplaet.FontStyle;
+            --header-bg-color: @SelectedTemplaet.HeaderColor;
+            --Footer-bg-font: @SelectedTemplaet.FooterColor;
+        ">
+        </div>
+    }
+    <div class="preview-area">
+        <div class="title-text">
+        <p><b>Förhandsgranskning</b></p><hr />
+        </div>
+        @((MarkupString)Page.Content)
+    </div>
+    <div class="toolbar">
+    <div class="toolbar-left">
+        <button @onclick='() => ToggleTag("b")'><b>B</b></button>
+        <button @onclick='() => ToggleTag("u")'><u>U</u></button>
+        <button @onclick='() => ToggleTag("h1")'>Rubrik</button>
+        <button @onclick='() => ToggleTag("h4")'>Underrubrik</button>
+        <button @onclick='() => ToggleTag("p")'>Textstycke</button>
+        <button @onclick='() => AppendTagToggle("br")'>Radbryt</button>
+        <button @onclick='() => AppendTagToggle("hr")'>Linje</button>
+        <span class="toolba-right">
+        <span class="save-button"> <button @onclick="Save">Spara</button> </span>
+        <span class="status-indicator">
+            @(isSaving ? "Sparar..." : "Sparat")
+        </span>
+        </span>
+    </div>
+    </div>
+    <textarea @ref="editorElement" @bind="Page.Content" @bind:event="oninput" class="editor-area"></textarea>
+</div>
+
+@code {
+    [Parameter] public PageDto Page { get; set; } = new();
+    // [Parameter] public string UserId { get; set; } = "";
+    [Parameter] public PageTemplateDto? SelectedTemplaet { get; set; }
+    private ElementReference editorElement;
+    // private Timer? autoSaveTimer;
+    private bool isSaving;
+
+    // protected override void OnInitialized()
+    // {
+    //     autoSaveTimer = new Timer(10000);
+    //     autoSaveTimer.Elapsed += AutoSave;
+    //     autoSaveTimer.AutoReset = true;
+    //     autoSaveTimer.Enabled = true;
+    // }
+
+    private async Task ToggleTag(string tag)
+    {
+        var selection = await JS.InvokeAsync<SelectionInfo>("editorFunctions.getSelection", editorElement);
+        if (string.IsNullOrEmpty(selection.text)) return;
+
+        string openTag = $"<{tag}>";
+        string closeTag = $"</{tag}>";
+
+        if (selection.text.StartsWith(openTag) && selection.text.EndsWith(closeTag))
+        {
+            string cleanText = selection.text.Substring(openTag.Length, selection.text.Length - openTag.Length - closeTag.Length);
+            Page.Content = Page.Content.Remove(selection.start, selection.end - selection.start).Insert(selection.start, cleanText);
+        }
+        else
+        {
+            string wrappedText = $"{openTag}{selection.text}{closeTag}";
+            Page.Content = Page.Content.Remove(selection.start, selection.end - selection.start).Insert(selection.start, wrappedText);
+        }
+        StateHasChanged();
+    }
+
+    private async Task AppendTagToggle(string tag)
+    {
+        var selection = await JS.InvokeAsync<SelectionInfo>("editorFunctions.getSelection", editorElement);
+        string fullTag = $"<{tag} />";
+
+        string before = Page.Content.Substring(0, selection.start);
+        string after = Page.Content.Substring(selection.start);
+
+        string trimmedBefore = before.TrimEnd();
+        string trimmedAfter = after.TrimStart();
+
+        if (trimmedBefore.EndsWith(fullTag))
+        {
+            string cleanBefore = trimmedBefore.Substring(0, trimmedBefore.Length - fullTag.Length);
+            Page.Content = cleanBefore + after;
+        }
+        else if (trimmedAfter.StartsWith(fullTag))
+        {
+            string cleanAfter = trimmedAfter.Substring(fullTag.Length);
+            Page.Content = before + cleanAfter;
+        }
+        else
+        {
+            Page.Content = before + fullTag + after;
+        }
+        StateHasChanged();
+    }
+
+    private async Task Save()
+    {
+        isSaving = true;
+        StateHasChanged();
+        try 
+        { 
+            await PageService.UpdateAsync(Page);
+        }
+        finally 
+        { 
+        isSaving = false; 
+        await InvokeAsync(StateHasChanged); 
+        }
+    }
+
+    // private async void AutoSave(object? sender, ElapsedEventArgs e)
+    // {
+    //     isSaving = true;
+    //     await InvokeAsync(StateHasChanged);
+    //     try 
+    //     { 
+    //     await PageService.UpdateAsync(Page);
+    //     }
+    //     finally 
+    //     { 
+    //     isSaving = false; 
+    //     await InvokeAsync(StateHasChanged);
+    //     }
+    // }
+
+    // public void Dispose() => autoSaveTimer?.Dispose();
+
+    public class SelectionInfo { public int start { get; set; } public int end { get; set; } public string text { get; set; } = ""; }
+}

@@ -12,75 +12,47 @@ namespace MyCMS.Infrastructure.Services
     {
 
         private readonly HttpClient _httpClient;
-        private const string BaseUrl = "/api/pagetemplates";
-        public PageTemplateService(HttpClient httpClient)
+        private const string BaseUrl = "api/pagetemplates";
+        private readonly IIdentityService _identity;
+        public PageTemplateService(HttpClient httpClient, IIdentityService identity)
         {
             _httpClient = httpClient;
+            _identity = identity;
         }
-        public async Task<PageTemplateDto> GetPageTemplateByIdAsync(int Id)
+        public async Task<PageTemplateDto> GetByIdAsync(int id)
         {
-            try
-            {
-                var response = await _httpClient.GetFromJsonAsync<PageTemplateDto>($"{BaseUrl}/{Id}");
-                return response ?? new PageTemplateDto();
-            }
-            catch
-            {
-                return new PageTemplateDto();
-            }
+            var userId = await _identity.GetUserIdAsync();
+            var response = await _httpClient.GetFromJsonAsync<PageTemplateDto>($"{BaseUrl}/{id}?userId={userId}");
+            return response ?? throw new InvalidOperationException("Kunde inte hämta mall från Api");
         }
-        public async Task<IEnumerable<PageTemplateDto>> GetPagesTemplateByUserId(string userId)
+        public async Task<IEnumerable<PageTemplateDto>> GetAllAsync()
         {
-            try
-            {
-                var response = await _httpClient.GetFromJsonAsync<IEnumerable<PageTemplateDto>>($"{BaseUrl}?userId={userId}");
-                return response ?? Enumerable.Empty<PageTemplateDto>();
-            }
-            catch
-            {
-                return Enumerable.Empty<PageTemplateDto>();
-            }
+            var userId = await _identity.GetUserIdAsync();
+            var response = await _httpClient.GetFromJsonAsync<IEnumerable<PageTemplateDto>>($"{BaseUrl}?userId={userId}");
+            return response ?? Enumerable.Empty<PageTemplateDto>();
         }
 
-        public async Task<PageTemplateDto> CreatePageTemplate(PageTemplateDto pageTemplateDto)
+        public async Task<PageTemplateDto> CreatePageTemplateAsync(PageTemplateDto pageTemplateDto)
         {
-            try
-            {
-                var response = await _httpClient.PostAsJsonAsync(BaseUrl, pageTemplateDto);
-                response.EnsureSuccessStatusCode();
-                var createPageTemplate = await response.Content.ReadFromJsonAsync<PageTemplateDto>();
-                return createPageTemplate;
-            }
-            catch
-            {
-                return new PageTemplateDto();
-            }
+            var userId = await _identity.GetUserIdAsync();
+            var response = await _httpClient.PostAsJsonAsync($"{BaseUrl}?userId={userId}", pageTemplateDto);
+            response.EnsureSuccessStatusCode();
+            var createPageTemplate = await response.Content.ReadFromJsonAsync<PageTemplateDto>();
+            return createPageTemplate ?? throw new InvalidOperationException("Api kunde inte skapa mall");
         }
-        public async Task<PageTemplateDto> UpdatePageTemplateAsync(PageTemplateDto pageTemplateDto, int Id)
+        public async Task<PageTemplateDto> UpdateAsync(PageTemplateDto pageTemplateDto)
         {
-            try
-            {
-                var response = await _httpClient.PutAsJsonAsync($"{BaseUrl}/{Id}", pageTemplateDto);
-                response.EnsureSuccessStatusCode();
-                var updatePageTemplate = await response.Content.ReadFromJsonAsync<PageTemplateDto>();
-                return updatePageTemplate;
-            }
-            catch
-            {
-                return new PageTemplateDto();
-            }
+            var userId = await _identity.GetUserIdAsync();
+            var response = await _httpClient.PutAsJsonAsync($"{BaseUrl}/{pageTemplateDto.Id}?userId={userId}", pageTemplateDto);
+            response.EnsureSuccessStatusCode();
+            var updatePageTemplate = await response.Content.ReadFromJsonAsync<PageTemplateDto>();
+            return updatePageTemplate ?? throw new InvalidOperationException("Api kunde inte updatera data");
         }
-        public async Task<bool> DeletePageTemplate(int Id)
+        public async Task<bool> Delete(int id)
         {
-            try
-            {
-                var response = await _httpClient.DeleteAsync($"{BaseUrl}/{Id}");
-                return response.IsSuccessStatusCode;
-            }
-            catch
-            {
-                return false;
-            }
+            var userId = await _identity.GetUserIdAsync();
+            var response = await _httpClient.DeleteAsync($"{BaseUrl}/{id}?userId={userId}");
+            return response.IsSuccessStatusCode;
         }
 
     }

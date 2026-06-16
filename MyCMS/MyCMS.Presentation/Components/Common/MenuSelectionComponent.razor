@@ -1,0 +1,82 @@
+﻿@typeparam TItem
+<div class="menu-section">
+    <div class="menu-header" @onclick="ToggleSection">
+        <span>@Title</span>
+        <span>@(isExpanded ? "▲" : "▼")</span>
+    </div>
+    @if (isExpanded)
+    {
+        <ul class="menu-list">
+            @foreach (var item in Items)
+            {
+                var isSelected = IsSelected(item);
+                <li class="menu-item @(isSelected ? "menu-item-active" : "")">
+                    @if (isEditing && isSelected)
+                    {
+                        <div class="menu-edit-container" @onclick:stopPropagation="true">
+                            @EditTemplate(item)
+                            <button class="cancel-edit-btn" @onclick="StopEditing">Avbryt</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="menu-item-button" @onclick="() => HandleItemClick(item)">
+                            @ItemNameSelector(item)
+                        </div>
+                        @if (isSelected)
+                        {
+                            <div class="menu-item-action">
+                            <button class="edit-trigger" @onclick="() => isEditing = true">✎</button>
+                            <button class="delete-trigger" @onclick:stopPropagation="true" @onclick="() => DeleteItem(item)">🗑</button>
+                            </div>
+
+                        }
+                    }
+                </li>
+            }
+        </ul>
+        <div class="menu-create-area" @onclick:stopPropagation="true">
+            <div class="menu-create-header" @onclick="ToggleCreate">
+                <span>@(isCreating ? "- Avbryt" : "+ Skapa ny " + Title.ToLower())</span>
+            </div>
+            @if (isCreating)
+            {
+                <div class="menu-create-content">@CreateTemplate</div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public IEnumerable<TItem> Items { get; set; } = Enumerable.Empty<TItem>();
+    [Parameter] public Func<TItem, string> ItemNameSelector { get; set; } = null!;
+    [Parameter] public Func<TItem, bool> IsSelected { get; set; } = null!;
+    [Parameter] public EventCallback<TItem> OnItemClick { get; set; }
+    [Parameter] public RenderFragment<TItem>? EditTemplate { get; set; }
+    [Parameter] public RenderFragment? CreateTemplate { get; set; }
+    [Parameter] public TItem? SelectedItem { get; set; }
+    [Parameter] public EventCallback<TItem> OnItemDelete { get; set; }
+
+    private bool isExpanded = true;
+    private bool isCreating = false;
+    private bool isEditing = false;
+
+    private void ToggleSection() => isExpanded = !isExpanded;
+    private void ToggleCreate() => isCreating = !isCreating;
+
+    public void StopEditing() { isEditing = false; StateHasChanged(); }
+    public void CloseCreate() { isCreating = false; StateHasChanged(); }
+
+    private async Task HandleItemClick(TItem item) 
+    {
+        if (!IsSelected(item))
+        {
+            await OnItemClick.InvokeAsync(item);
+        }
+    }
+    private async Task DeleteItem(TItem item)
+    {
+        await OnItemDelete.InvokeAsync(item);
+    }
+}

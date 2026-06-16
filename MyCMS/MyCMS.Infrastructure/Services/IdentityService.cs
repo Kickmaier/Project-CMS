@@ -1,59 +1,22 @@
-﻿using MyCMS.Infrastructure.Interfaces;
-using System.Net.Http.Json;
+﻿using Microsoft.AspNetCore.Components.Authorization;
+using MyCMS.Infrastructure.Interfaces;
+using System;
+using System.Collections.Generic;
+using System.Text;
 
 
 namespace MyCMS.Infrastructure.Services
 {
     public class IdentityService : IIdentityService
     {
-        private readonly HttpClient _httpClient;
+        private readonly AuthenticationStateProvider _authState;
 
-        public IdentityService(HttpClient httpClient)
+        public IdentityService(AuthenticationStateProvider authState) => _authState = authState;
+
+        public async Task<string> GetUserIdAsync()
         {
-            _httpClient = httpClient;
+            var state = await _authState.GetAuthenticationStateAsync();
+            return state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "";
         }
-
-        public async Task<List<string>> RegisterUserAsync(string email, string password)
-        {
-            var errorList = new List<string>();
-
-            var response = await _httpClient.PostAsJsonAsync("register", new { email, password });
-
-            if (response.IsSuccessStatusCode)
-            {
-                return errorList;
-            }
-
-            var problems = await response.Content.ReadFromJsonAsync<ProblemValidation>();
-
-            if (problems?.Errors != null)
-            {
-                foreach (var error in problems.Errors)
-                {
-                    errorList.AddRange(error.Value);
-                }
-            }
-            else
-            {
-                errorList.Add("Ett okänt fel uppstod vid registrering");
-            }
-            return errorList;
-        }
-        public async Task<bool> LoginUserAsync(string email, string password)
-        {
-            var response = await _httpClient.PostAsJsonAsync("login?useCookies=true", new
-            {
-                email,
-                password,
-                twoFactorCode = "",
-                twoFactorRecoveryCode = ""
-            });
-            return response.IsSuccessStatusCode;
-        }
-    }
-
-    public class ProblemValidation
-    {
-        public Dictionary<string, string[]>? Errors { get; set; }
     }
 }
