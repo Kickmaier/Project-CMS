@@ -34,16 +34,16 @@
         {
             <p>Hämtar siddata...</p>
         }
-        else if (activePage != null)
+        else if (State.SelectedPage != null)
         {
-            <h3>Redigera: @activePage.Title</h3>
+            <p>Redigera: @State.SelectedPage.Title</p>
             <hr />
-            <WorkspaceComponent Page="activePage" />
+            <WorkspaceComponent />
         }
-        else if (selectedProject != null)
+        else if (State.SelectedProject != null)
         {
-            <h3>@selectedProject.Name</h3>
-            <p class="workspace-empty-text">Välj en sidosmall och en specifik sida i menyn till vänster för att börja arbeta.</p>
+            <h3>@State.SelectedProject.Name</h3>
+            <p class="workspace-empty-text">Välj en sida i menyn till vänster för att börja arbeta.</p>
         }
         else
         {
@@ -55,8 +55,6 @@
 </div>
 
 @code {
-    private ProjectDto? selectedProject;
-    private PageDto? activePage;
     private bool isLoadingPage = false;
     private string? errorMessage;
 
@@ -68,9 +66,7 @@
 
     private void HandleProjectSelected(ProjectDto project)
     {
-        selectedProject = project;
-        activePage = null; 
-        StateHasChanged();
+        State.SetProject(project);
     }
 
     private async Task HandlePageSelected(PageDto page)
@@ -80,12 +76,13 @@
 
         try
         {
-            activePage = await PageService.GetByIdAsync(page.Id);
+            var fullPage = await PageService.GetByIdAsync(page.Id);
+            State.SetPage(fullPage);
         }
         finally
         {
             isLoadingPage = false;
-            StateHasChanged();
+
         }
 
     }

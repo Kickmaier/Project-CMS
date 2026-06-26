@@ -1,4 +1,5 @@
 ﻿@inherits LayoutComponentBase
+@inject IAppStateService State
 <div class="page">
     
     <main>
@@ -8,10 +9,17 @@
         </div>
 
 
-        <article class="content px-4">
+            <article class="content px-4 @(State.IsSaving ? "blur-content" : "")">
             @Body
         </article>
     </main>
+
+    @if (State.IsSaving)
+    {
+        <div class="loading-overlay">
+            <div class="spinner"></div>
+        </div>
+    }
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>

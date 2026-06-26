@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace MyCMS.Infrastructure.Services
+﻿namespace MyCMS.Infrastructure.Services
 {
     public class NotificationService
     {

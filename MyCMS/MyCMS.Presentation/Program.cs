@@ -45,13 +45,14 @@ namespace MyCMS.Presentation
             })
             .AddHttpMessageHandler<ApiDownHandler>();
 
-            builder.Services.AddHttpClient<IPageTemplateService, PageTemplateService>(client =>
+
+            builder.Services.AddHttpClient<IProjectService, ProjectService>(client =>
             {
-                client.BaseAddress = new Uri(apiBaseUrl);  
+                client.BaseAddress = new Uri(apiBaseUrl);
             })
                 .AddHttpMessageHandler<ApiDownHandler>();
 
-            builder.Services.AddHttpClient<IProjectService, ProjectService>(client =>
+            builder.Services.AddHttpClient<IPublicService, PublicService>(client =>
             {
                 client.BaseAddress = new Uri(apiBaseUrl);
             })

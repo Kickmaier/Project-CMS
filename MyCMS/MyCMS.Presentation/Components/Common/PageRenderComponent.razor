@@ -1,0 +1,65 @@
+﻿@inject IAppStateService State
+@inject NavigationManager Navigation
+@* @implements IDisposable *@
+
+<div class="workspace-wrapper">
+<div class="preview-area">
+    <header class="preview-section @GetSelectedClass(ActiveArea.Header)"
+                style="@CssHelpers.GetCssFromJson(Page?.HeaderStyleJson)"
+             @onclick='() => OnAreaChangeRequested.InvokeAsync(ActiveArea.Header)'>
+        @((MarkupString)(string.IsNullOrEmpty(Page?.HeaderContent) ? "Header" : Page.HeaderContent))
+    </header>
+        <nav class="nav-menue" style="@CssHelpers.GetCssFromJson(Page?.NavStyleJson)" @onclick='() => OnAreaChangeRequested.InvokeAsync(ActiveArea.Navigation)'>
+                @if (NavList.Count == 0)
+        {
+            <button class="nav-item @GetPublishClass(State.SelectedPage)"
+                        
+                    @onclick="() => OnNavigate.InvokeAsync(State.SelectedPage)">
+                @State.SelectedPage.Title
+            </button>
+        }
+        @foreach (var item in NavList)
+        {
+            <button class="nav-item @GetPublishClass(item)"
+                    @onclick="() => OnNavigate.InvokeAsync(item)">
+                @item.Title
+            </button>
+        }
+    </nav>
+    <main class="preview-section @GetSelectedClass(ActiveArea.Main)"
+              style="@CssHelpers.GetCssFromJson(Page?.MainStyleJson)"
+             @onclick='() => OnAreaChangeRequested.InvokeAsync(ActiveArea.Main)'>
+        @((MarkupString)(string.IsNullOrEmpty(Page?.MainContent) ? "Main" : Page.MainContent))
+    </main>
+
+    <footer class="preview-section @GetSelectedClass(ActiveArea.Footer)"
+                style="@CssHelpers.GetCssFromJson(Page?.FooterStyleJson)"
+             @onclick='() => OnAreaChangeRequested.InvokeAsync(ActiveArea.Footer)'>
+        @((MarkupString)(string.IsNullOrEmpty(Page?.FooterContent) ? "Footer" : Page.FooterContent))
+    </footer>
+</div>
+</div>
+@code {
+    [Parameter] public List<PageDto> NavList { get; set; } = new();
+    [Parameter] public EventCallback<PageDto> OnNavigate { get; set; }
+    [Parameter] public EventCallback<ActiveArea> OnAreaChangeRequested { get; set; }
+    [Parameter] public PageDto Page { get; set; }
+
+    protected override void OnInitialized()
+    {
+        State.OnChange += StateHasChanged;
+    }
+    private string GetSelectedClass(ActiveArea area)
+    {
+        return $"{(State.ActiveSelection == area ? "is-active" : "")} {GetPublishClass(Page)}".Trim();
+    }
+    private string GetPublishClass(PageDto p)
+    {
+        if (p == null) return "is-unknown";
+        return p.IsPublished ? "is-published" : "is-draft";
+    }
+    public void Dispose()
+    {
+        State.OnChange -= StateHasChanged;
+    }
+}

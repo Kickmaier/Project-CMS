@@ -1,60 +1,164 @@
-﻿@* @using System.Timers *@
-@* @implements IDisposable *@
-@inject IPageService PageService
+﻿@inject IPageService PageService
+@inject IAppStateService State
 @inject IJSRuntime JS
+@implements IDisposable
+
 
 <div class="workspace-wrapper">
-    @if(SelectedTemplaet != null)
-    {
-        <div class="preview-area" styel="
-            --bg-color: @SelectedTemplaet.BackgroundColor;
-            --font-style: @SelectedTemplaet.FontStyle;
-            --header-bg-color: @SelectedTemplaet.HeaderColor;
-            --Footer-bg-font: @SelectedTemplaet.FooterColor;
-        ">
-        </div>
-    }
-    <div class="preview-area">
-        <div class="title-text">
-        <p><b>Förhandsgranskning</b></p><hr />
-        </div>
-        @((MarkupString)Page.Content)
-    </div>
-    <div class="toolbar">
-    <div class="toolbar-left">
-        <button @onclick='() => ToggleTag("b")'><b>B</b></button>
-        <button @onclick='() => ToggleTag("u")'><u>U</u></button>
-        <button @onclick='() => ToggleTag("h1")'>Rubrik</button>
-        <button @onclick='() => ToggleTag("h4")'>Underrubrik</button>
-        <button @onclick='() => ToggleTag("p")'>Textstycke</button>
-        <button @onclick='() => AppendTagToggle("br")'>Radbryt</button>
-        <button @onclick='() => AppendTagToggle("hr")'>Linje</button>
-        <span class="toolba-right">
-        <span class="save-button"> <button @onclick="Save">Spara</button> </span>
-        <span class="status-indicator">
-            @(isSaving ? "Sparar..." : "Sparat")
-        </span>
-        </span>
-    </div>
-    </div>
-    <textarea @ref="editorElement" @bind="Page.Content" @bind:event="oninput" class="editor-area"></textarea>
+
+    <PageRenderComponent NavList="navList"
+                         Page ="_workingCopy"
+                         OnAreaChangeRequested="ChangeArea" />
+                         
+   
+   <div class="editor-area">
+        @if (State.ActiveSelection == ActiveArea.Navigation)
+        {
+            <div class="nav-builder">
+                <NavBuilderComponent @ref="_navBuilder" AllPagesInProject="allPagesInProject" OnNavListChanged="HandleNavPreviewChanges" />
+            </div>
+        }
+        else
+        {
+            <div class="toolbar">
+            <div class="toolbar-left">
+                <button @onclick='() => ToggleTag("b")'><b>B</b></button>
+                <button @onclick='() => ToggleTag("u")'><u>U</u></button>
+                <button @onclick='() => ToggleTag("h1")'>Rubrik</button>
+                <button @onclick='() => ToggleTag("h4")'>Underrubrik</button>
+                <button @onclick='() => ToggleTag("p")'>Textstycke</button>
+                <button @onclick='() => AppendTagToggle("br")'>Radbryt</button>
+                <button @onclick='() => AppendTagToggle("hr")'>Linje</button>
+                <span class="toolba-right">
+                <span> <button @onclick="SaveAsync">Spara</button></span>
+                <span> <button @onclick="() => State.PublishCurrentPage(true)">Publicera</button></span>
+                </span> 
+        
+            </div>
+            </div>
+                <div>
+                <textarea class="text-editor" @ref="editorElement" @bind-value="CurrentEditorValue" @bind-value:event="oninput"></textarea>
+                </div>
+        }
 </div>
-
+</div>
 @code {
-    [Parameter] public PageDto Page { get; set; } = new();
-    // [Parameter] public string UserId { get; set; } = "";
-    [Parameter] public PageTemplateDto? SelectedTemplaet { get; set; }
+    private readonly SemaphoreSlim _saveLock = new SemaphoreSlim(1, 1);
+    private readonly SemaphoreSlim _changeLock = new SemaphoreSlim(1, 1);
+    private PageDto _originalPage;
+    private NavBuilderComponent? _navBuilder;
     private ElementReference editorElement;
-    // private Timer? autoSaveTimer;
-    private bool isSaving;
+    private List<PageDto> allPagesInProject = new();
+    private List<PageDto> navList = new();
+    private List<PageDto> _originalNavList = new();
+    private PageDto _workingCopy;
 
-    // protected override void OnInitialized()
-    // {
-    //     autoSaveTimer = new Timer(10000);
-    //     autoSaveTimer.Elapsed += AutoSave;
-    //     autoSaveTimer.AutoReset = true;
-    //     autoSaveTimer.Enabled = true;
-    // }
+    private string CurrentEditorValue
+    {
+        get => GetCurrentEditorContent();
+        set => SyncWithEditor(value);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.IsEditing = true;
+        Console.WriteLine("DEBUG OnInitializedAsync körs");
+        UpdateWorkingCopy();
+        SnapshotPage(_workingCopy);
+        await UpdateNavListAsync();
+        State.OnChange += HandleStateChanged;
+        State.OnPreviewUpdate += StateHasChanged;
+        State.OnSave += HandleOutsideSave;
+    }
+
+    private void HandleStateChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void SnapshotPage(PageDto pageToSnapshot)
+    {
+        _originalPage = new PageDto
+        {
+            Title = pageToSnapshot.Title,
+            Content = pageToSnapshot.Content,
+            HeaderContent = pageToSnapshot.HeaderContent,
+            FooterContent = pageToSnapshot.FooterContent,
+            MainContent = pageToSnapshot.MainContent,
+            HeaderStyleJson = pageToSnapshot.HeaderStyleJson,
+            MainStyleJson = pageToSnapshot.MainStyleJson,
+            FooterStyleJson = pageToSnapshot.FooterStyleJson,
+            NavStyleJson = pageToSnapshot.NavStyleJson,
+            NavOrder = pageToSnapshot.NavOrder,
+            IsInNavMenu = pageToSnapshot.IsInNavMenu,
+            IsPublished = pageToSnapshot.IsPublished
+        };
+    }
+
+    private bool HasUnsavedChanges()
+    {
+        bool hasContentChanges = _workingCopy.Content != _originalPage.Content ||
+                                 _workingCopy.HeaderContent != _originalPage.HeaderContent ||
+                                 _workingCopy.FooterContent != _originalPage.FooterContent ||
+                                 _workingCopy.MainContent != _originalPage.MainContent;
+
+        bool hasStyleChanges = _workingCopy.HeaderStyleJson != _originalPage.HeaderStyleJson ||
+                               _workingCopy.MainStyleJson != _originalPage.MainStyleJson ||
+                               _workingCopy.FooterStyleJson != _originalPage.FooterStyleJson ||
+                               _workingCopy.NavStyleJson != _originalPage.NavStyleJson;
+
+        bool hasNavChanges = _workingCopy.NavOrder != _originalPage.NavOrder ||
+                             _workingCopy.IsInNavMenu != _originalPage.IsInNavMenu ||
+                             _workingCopy.IsPublished != _originalPage.IsPublished;
+
+        Console.WriteLine($"DEBUG: Working: {_workingCopy.MainContent.Length}, Original: {_originalPage.MainContent.Length}");
+
+        return hasContentChanges || hasStyleChanges || hasNavChanges;
+    }
+
+    private bool HasNavListChanges()
+    {
+
+        if (navList.Count != _originalNavList.Count) return true;
+
+
+        foreach (var page in navList)
+        {
+            var original = _originalNavList.FirstOrDefault(p => p.Id == page.Id);
+            if (original == null || original.IsInNavMenu != page.IsInNavMenu || original.NavOrder != page.NavOrder)
+                return true;
+        }
+        return false;
+    }
+
+    private async Task ChangeArea(ActiveArea newArea)
+    {
+        if (State.ActiveSelection == newArea) return;
+
+        await _changeLock.WaitAsync();
+
+        try
+        {
+            if (HasUnsavedChanges() || HasNavListChanges())
+            {
+                Console.WriteLine("kör spara");
+                await SaveAsync();
+            }
+            State.SetActiveSelection(newArea);
+
+            await Task.Yield();
+
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Fel " + ex);
+        }
+        finally
+        {
+            _changeLock.Release();
+        }
+    }
 
     private async Task ToggleTag(string tag)
     {
@@ -63,18 +167,18 @@
 
         string openTag = $"<{tag}>";
         string closeTag = $"</{tag}>";
-
+        string currentText = CurrentEditorValue;
         if (selection.text.StartsWith(openTag) && selection.text.EndsWith(closeTag))
         {
             string cleanText = selection.text.Substring(openTag.Length, selection.text.Length - openTag.Length - closeTag.Length);
-            Page.Content = Page.Content.Remove(selection.start, selection.end - selection.start).Insert(selection.start, cleanText);
+            CurrentEditorValue = currentText.Remove(selection.start, selection.end - selection.start).Insert(selection.start, cleanText);
         }
         else
         {
             string wrappedText = $"{openTag}{selection.text}{closeTag}";
-            Page.Content = Page.Content.Remove(selection.start, selection.end - selection.start).Insert(selection.start, wrappedText);
+            CurrentEditorValue = currentText.Remove(selection.start, selection.end - selection.start).Insert(selection.start, wrappedText);
         }
-        StateHasChanged();
+        State.TriggerPreviewUpdate();
     }
 
     private async Task AppendTagToggle(string tag)
@@ -82,8 +186,10 @@
         var selection = await JS.InvokeAsync<SelectionInfo>("editorFunctions.getSelection", editorElement);
         string fullTag = $"<{tag} />";
 
-        string before = Page.Content.Substring(0, selection.start);
-        string after = Page.Content.Substring(selection.start);
+        string content = CurrentEditorValue;
+
+        string before = content.Substring(0, selection.start);
+        string after = content.Substring(selection.start);
 
         string trimmedBefore = before.TrimEnd();
         string trimmedAfter = after.TrimStart();
@@ -91,51 +197,172 @@
         if (trimmedBefore.EndsWith(fullTag))
         {
             string cleanBefore = trimmedBefore.Substring(0, trimmedBefore.Length - fullTag.Length);
-            Page.Content = cleanBefore + after;
+            CurrentEditorValue = cleanBefore + after;
         }
         else if (trimmedAfter.StartsWith(fullTag))
         {
             string cleanAfter = trimmedAfter.Substring(fullTag.Length);
-            Page.Content = before + cleanAfter;
+            CurrentEditorValue = before + cleanAfter;
         }
         else
         {
-            Page.Content = before + fullTag + after;
+            CurrentEditorValue = before + fullTag + after;
         }
-        StateHasChanged();
+        State.TriggerPreviewUpdate();
     }
-
-    private async Task Save()
+    private async Task HandleOutsideSave()
     {
-        isSaving = true;
-        StateHasChanged();
+        if (State.SelectedPage != null)
+        {
+            _workingCopy.HeaderStyleJson = State.SelectedPage.HeaderStyleJson;
+            _workingCopy.MainStyleJson = State.SelectedPage.MainStyleJson;
+            _workingCopy.FooterStyleJson = State.SelectedPage.FooterStyleJson;
+            _workingCopy.NavStyleJson = State.SelectedPage.NavStyleJson;
+        }
+        await SaveAsync();
+    }
+    private async Task SaveAsync()
+    {
+        await _saveLock.WaitAsync();
+        Console.WriteLine("DEBUG: Börjar Spara");
+        await JS.InvokeVoidAsync("eval", "document.activeElement.blur()");
+        await Task.Delay(50);
+        if (!HasUnsavedChanges() && !HasNavListChanges()) return;
+        State.IsSaving = true;
+
         try 
         { 
-            await PageService.UpdateAsync(Page);
+            if(HasUnsavedChanges())
+            {
+                var savedPage = await PageService.UpdateAsync(_workingCopy);
+
+                _workingCopy.Title = savedPage.Title;
+                _workingCopy.Content = savedPage.Content;
+                _workingCopy.HeaderContent = savedPage.HeaderContent;
+                _workingCopy.MainContent = savedPage.MainContent;
+                _workingCopy.FooterContent = savedPage.FooterContent;
+                _workingCopy.HeaderStyleJson = savedPage.HeaderStyleJson;
+                _workingCopy.NavStyleJson = savedPage.NavStyleJson;
+                _workingCopy.MainStyleJson = savedPage.MainStyleJson;
+                _workingCopy.FooterStyleJson = savedPage.FooterStyleJson;
+                _workingCopy.NavOrder = savedPage.NavOrder;
+                _workingCopy.IsInNavMenu = savedPage.IsInNavMenu;
+                _workingCopy.IsPublished = savedPage.IsPublished;
+                SnapshotPage(_workingCopy);
+            }
+            if(HasNavListChanges())
+            {
+                _navBuilder.RepairList();
+                foreach(var item in allPagesInProject)
+                {
+                    var original = _originalNavList.FirstOrDefault(p => p.Id == item.Id);
+
+                    if(original ==null || (original.NavOrder != item.NavOrder || original.IsInNavMenu != item.IsInNavMenu))
+                    {
+                        await PageService.UpdateAsync(item);
+                    }
+                }
+                _originalNavList = allPagesInProject
+                .Where(p => p.IsInNavMenu)
+                .Select(p => new PageDto { Id = p.Id, IsInNavMenu = p.IsInNavMenu, NavOrder = p.NavOrder })
+                .ToList();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Kunde inte spara sidan {ex.Message}");
         }
         finally 
-        { 
-        isSaving = false; 
-        await InvokeAsync(StateHasChanged); 
+        {
+            State.IsSaving = false;
+            Console.WriteLine("DEBUG: Sparning Klar");
+            _saveLock.Release();
+            await InvokeAsync(StateHasChanged); 
         }
     }
 
-    // private async void AutoSave(object? sender, ElapsedEventArgs e)
-    // {
-    //     isSaving = true;
-    //     await InvokeAsync(StateHasChanged);
-    //     try 
-    //     { 
-    //     await PageService.UpdateAsync(Page);
-    //     }
-    //     finally 
-    //     { 
-    //     isSaving = false; 
-    //     await InvokeAsync(StateHasChanged);
-    //     }
-    // }
 
-    // public void Dispose() => autoSaveTimer?.Dispose();
+    private async Task UpdateNavListAsync()
+    {
+        var allPagesFromApi = await PageService.GetAllAsync();
 
+        allPagesInProject = allPagesFromApi
+            .Where(p => p.ProjectId == State.SelectedProject?.Id)
+            .ToList();
+        navList = allPagesInProject
+            .Where(p => p.IsInNavMenu
+            && p.NavOrder != null)
+            .OrderBy(p => p.NavOrder)
+            .ToList();
+
+        _originalNavList = navList.Select(p => new PageDto
+        {
+            Id = p.Id,
+            IsInNavMenu = p.IsInNavMenu,
+            NavOrder = p.NavOrder
+        }).ToList();
+    }
+
+    private void UpdateWorkingCopy()
+    {
+        var page = State.SelectedPage;
+        _workingCopy = new PageDto
+        {
+            Id = page.Id,
+            ProjectId = page.ProjectId,
+            Title = page.Title,
+            Content = page.Content,
+            HeaderContent = page.HeaderContent,
+            MainContent = page.MainContent,
+            FooterContent = page.FooterContent,
+            HeaderStyleJson = page.HeaderStyleJson,
+            NavStyleJson = page.NavStyleJson,
+            MainStyleJson = page.MainStyleJson,
+            FooterStyleJson = page.FooterStyleJson,
+            NavOrder = page.NavOrder,
+            IsInNavMenu = page.IsInNavMenu,
+            IsPublished = page.IsPublished
+        };
+    }
+    private void HandleNavPreviewChanges()
+    {
+        navList = allPagesInProject
+        .Where(p => p.IsInNavMenu)
+        .OrderBy(p => p.NavOrder)
+        .ToList();
+        State.TriggerPreviewUpdate();
+    }
+    private void HandleEditorInput(ChangeEventArgs e)
+    {
+        var newValue = e.Value.ToString() ?? string.Empty;
+        SyncWithEditor(newValue);
+        State.TriggerPreviewUpdate();
+    }
+
+    private void SyncWithEditor(string newValue)
+    {
+        switch (State.ActiveSelection)
+        {
+            case ActiveArea.Main: _workingCopy.MainContent = newValue; break;
+            case ActiveArea.Header: _workingCopy.HeaderContent = newValue; break;
+            case ActiveArea.Footer: _workingCopy.FooterContent = newValue; break;
+        }
+        State.TriggerPreviewUpdate();
+    }
+    private string GetCurrentEditorContent() => State.ActiveSelection switch
+    {
+        ActiveArea.Main => _workingCopy.MainContent ?? "",
+        ActiveArea.Header => _workingCopy.HeaderContent ?? "",
+        ActiveArea.Footer => _workingCopy.FooterContent ?? "",
+        _ => ""
+    };
     public class SelectionInfo { public int start { get; set; } public int end { get; set; } public string text { get; set; } = ""; }
+
+    public void Dispose()
+    {
+        State.IsEditing = false;
+        State.OnChange -= HandleStateChanged;
+        State.OnPreviewUpdate -= StateHasChanged;
+        State.OnSave -= HandleOutsideSave;
+    }
 }

@@ -32,3 +32,6 @@
     .nav-builder-row input[type="checkbox"] {
         cursor: pointer;
     }
+    .is-published{
+        font-weight: bold;
+    }

@@ -1,7 +1,9 @@
-﻿@inject IProjectService ProjectService
-@inject IPageTemplateService TemplateService
+﻿@using System.Text.Json
+@implements IDisposable
+@inject IProjectService ProjectService
 @inject IPageService PageService
 @inject IAppStateService State
+
 <div class="project-bar">
     <MenuSelectionComponent @ref="projectMenuRef" TItem="ProjectDto" Title="Project" Items="projects"
                             SelectedItem="selectedProject" ItemNameSelector="p => p.Name"
@@ -28,48 +30,7 @@
         </CreateTemplate>
     </MenuSelectionComponent>
 
-    <MenuSelectionComponent @ref="templateMenuRef" TItem="PageTemplateDto" Title="Template" Items="templates"
-                            SelectedItem="selectedTemplate" ItemNameSelector="t => t.Name"
-                            IsSelected="t => t.Id == selectedTemplate?.Id" OnItemClick="SelectTemplate" OnItemDelete="DeleteTemplate">
-        <EditTemplate Context="t">
-            <MenuEditFormComponent TItem="PageTemplateDto" Item="t" IsCreate="false" OnValidSave="SaveTemplate">
-                <RenderFields Context="item">
-                    <label>Namn:</label>
-                    <InputText class="menu-edit-input" @bind-Value="item.Name" />
-                    <label>Font:</label>
-                    <InputText class="menu-edit-input" @bind-Value="item.FontStyle" />
-                    <label>Bakgrund:</label>
-                    <input type="color" class="menu-edit-input" @bind="item.BackgroundColor" />
-                    <label>Header:</label>
-                    <input type="color" class="menu-edit-input" @bind="item.HeaderColor" />
-                    <label>Footer:</label>
-                    <input type="color" class="menu-edit-input" @bind="item.FooterColor" />
-                    <label><InputCheckbox @bind-Value="item.ShowSidebarLeft" /> Vänster Sidebar</label>
-                    <label><InputCheckbox @bind-Value="item.ShowSidebarRight" /> Höger Sidebar</label>
-                </RenderFields>
-            </MenuEditFormComponent>
-        </EditTemplate>
-        <CreateTemplate>
-            <MenuEditFormComponent TItem="PageTemplateDto" Item="newTemplate" IsCreate="true" OnValidSave="SaveTemplate">
-                <RenderFields Context="item">
-                    <label>Namn:</label>
-                    <InputText class="menu-edit-input" @bind-Value="item.Name" />
-                    <label>Font:</label>
-                    <InputText class="menu-edit-input" @bind-Value="item.FontStyle" />
-                    <label>Bakgrund:</label>
-                    <input type="color" class="menu-edit-input" @bind="item.BackgroundColor" />
-                    <label>Header:</label>
-                    <input type="color" class="menu-edit-input" @bind="item.HeaderColor" />
-                    <label>Footer:</label>
-                    <input type="color" class="menu-edit-input" @bind="item.FooterColor" />
-                    <label><InputCheckbox @bind-Value="item.ShowSidebarLeft" /> Vänster Sidebar</label>
-                    <label><InputCheckbox @bind-Value="item.ShowSidebarRight" /> Höger Sidebar</label>
-                </RenderFields>
-            </MenuEditFormComponent>
-        </CreateTemplate>
-    </MenuSelectionComponent>
-
-    <MenuSelectionComponent @ref="pageMenuRef" TItem="PageDto" Title="Page" Items="pages"
+    <MenuSelectionComponent @ref="pageMenuRef" TItem="PageDto" Title="Sida" Items="pages"
                             SelectedItem="selectedPage" ItemNameSelector="p => p.Title"
                             IsSelected="p => p.Id == selectedPage?.Id" OnItemClick="SelectPage" OnItemDelete="DeletePage">
         <EditTemplate Context="p">
@@ -93,61 +54,190 @@
             </MenuEditFormComponent>
         </CreateTemplate>
     </MenuSelectionComponent>
+    @if (_workingCopy != null)
+    {
+        <div class="style-form-container">
+            <MenuEditFormComponent TItem="StyleFormModel" Item="@_workingCopy" OnValidSave="HandleSaveAndSync">
+                <RenderFields Context="item">
+                    <div class="category-selector">
+                        <label>Kategori:</label>
+                        <select class="form-control" @onchange="OnCategoryChange" disabled="@State.IsSaving">
+                            @foreach (var cat in Enum.GetValues<Categories>())
+                            {
+                                <option value="@cat" selected="@(activeCategory == cat)">@cat</option>
+                            }
+                        </select>
+                    </div>
+
+                    @switch (activeCategory)
+                    {
+                        case Categories.General:
+                            <div class="field-container">
+                                <div class="field-row">
+                                    <label>Bakgrund:</label>
+                                    <input type="color" value="@_localBackgroundColor" @oninput="(e) => _localBackgroundColor = e.Value.ToString() ?? _localBackgroundColor" class="color-picker" />
+                                </div>
+                            </div>
+                            break;
+
+                        case Categories.Text:
+                            <label>Välj Tagg att styla:</label>
+                            <select @bind="selectedTagType" class="text-input">
+                                @foreach (var tag in Enum.GetValues<ElementTypes>())
+                                {
+                                    <option value="@tag">@tag</option>
+                                }
+                            </select>
+
+                                var tagStyle = CssHelpers.GetTagStyle(item.TagStyles, selectedTagType);
+
+                            <label>Font Weight:</label>
+                            <InputSelect @bind-Value="tagStyle.FontWeight" class="text-input">
+                                @foreach (var weight in Enum.GetValues<FontWeightOption>())
+                                {
+                                    <option value="@weight">@weight</option>
+                                }
+                            </InputSelect>
+
+                            <label>Font Size:</label>
+                            <InputSelect @bind-Value="tagStyle.FontSize" class="text-input">
+                                @foreach (var size in Enum.GetValues<FontSizeOption>())
+                                {
+                                    <option value="@size">@size.ToString().Replace("_", "")</option>
+                                }
+                            </InputSelect>
+
+                            <label>Font:</label>
+                            <InputSelect @bind-Value="item.FontFamily" class="text-input">
+                                @foreach (var opt in Enum.GetValues<FontFamilyOption>())
+                                {
+                                    <option value="@opt">@ConvertFontFamilyDisplay(opt)</option>
+                                }
+                            </InputSelect>
+
+                        
+                        <div class="field-container">
+                            <div class="field-row">
+                                <label>Textfärg:</label>
+                                <input type="color" value=@_localTextColor @oninput="(e) => _localTextColor = e.Value.ToString() ?? _localTextColor" class="color-picker" />
+                            </div>
+                            <input type="text" @bind="_localTextColor" class="hex-input" />
+                        </div>
+
+                        break;
+
+                        case Categories.Links:
+                            <label>Välj Element:</label>
+                            <select @bind="selectedLinkTag" class="text-input">
+                                <option value="a">Link</option>
+                                <option value="button">Button</option>
+                            </select>
+
+                            LinkStyleModel linkStyle = CssHelpers.GetLinkStyle(_workingCopy.LinkStyles, selectedLinkTag);
+
+                            <label>Textfärg:</label>
+                            <input type="color" value="@linkStyle.Color" @oninput="(e) => linkStyle.Color = e.Value.ToString() ?? linkStyle.Color"  class="color-picker" />
+
+                            <label>Hoverfärg:</label>
+                            <input type="color" value="@linkStyle.HoverColor" @oninput="(e) => linkStyle.HoverColor = e.Value.ToString() ?? linkStyle.HoverColor" class="color-picker" />
+
+                            @if (selectedLinkTag == "button")
+                            {
+                                <label>Bakgrundsfärg:</label>
+                                <input type="color" value="@linkStyle.BackgroundColor" @oninput="(e) => linkStyle.BackgroundColor = e.Value.ToString() ?? linkStyle.BackgroundColor" class="color-picker" />
+                                <label>Hover</label>
+                                <input type="color" value="@linkStyle.HoverBackgroundColor" @oninput="(e) => linkStyle.HoverBackgroundColor = e.Value.ToString() ?? linkStyle.HoverBackgroundColor" class="color-picker" />
+                            }
+                            break;
+
+
+
+                        case Categories.Image:
+                            <label>Bild URL:</label>
+                            <InputText @bind-Value="item.ContentImageUrl" class="menu-edit-input" />
+                            <label>Position:</label>
+                            <InputSelect @bind-Value="item.ImagePosition" class="menu-edit-input">
+                                <option value="top-left">Top Left</option>
+                                <option value="top-center">Top Center</option>
+                                <option value="top-right">Top Right</option>
+                                <option value="middle-left">Middle Left</option>
+                                <option value="middle-center">Middle Center</option>
+                                <option value="middle-right">Middle Right</option>
+                                <option value="bottom-left">Bottom Left</option>
+                                <option value="bottom-center">Bottom Center</option>
+                                <option value="bottom-right">Bottom Right</option>
+                            </InputSelect>
+                            <div class="checkbox-row">
+                                <InputCheckbox @bind-Value="item.HasContentImage" /> <span>Aktivera bild</span>
+                            </div>
+                            break;
+                    }
+                </RenderFields>
+            </MenuEditFormComponent>
+        </div>
+    }
 </div>
 
 @code {
     [Parameter] public EventCallback<ProjectDto> OnProjectSelected { get; set; }
     [Parameter] public EventCallback<PageDto> OnPageSelected { get; set; }
-    [Parameter] public EventCallback<PageTemplateDto> OnPageTemplateSelected { get; set; }
     private MenuSelectionComponent<ProjectDto> projectMenuRef = null!;
-    private MenuSelectionComponent<PageTemplateDto> templateMenuRef = null!;
     private MenuSelectionComponent<PageDto> pageMenuRef = null!;
-
     private List<ProjectDto> projects = new();
-    private List<PageTemplateDto> templates = new();
     private List<PageDto> pages = new();
-
     private ProjectDto? selectedProject;
-    private PageTemplateDto? selectedTemplate;
     private PageDto? selectedPage;
     private ProjectDto newProject = new();
-    private PageTemplateDto newTemplate = new();
     private PageDto newPage = new();
-
-
+    private StyleFormModel _workingCopy;
+    private Categories activeCategory = Categories.General;
+    private string _localBackgroundColor = "#000000";
+    private string _localTextColor = "#ffffff";
+    private bool _isChangingCategory = false;
+    private ElementTypes selectedTagType = ElementTypes.H1;
+    private string selectedLinkTag = "a";
 
     protected override async Task OnInitializedAsync()
     {
+        State.IsEditing = true;
         projects = (await ProjectService.GetAllAsync()).ToList();
+
+    }
+    protected override void OnParametersSet()
+    {
+        State.OnChange -= HandleStateChange;
+        State.OnChange += HandleStateChange;
+    }
+    private void HandleStateChange()
+    {
+        if (_isChangingCategory) return;
+        if (selectedPage != null)
+        {
+            _workingCopy = GetActiveStyleModel();
+        }
+        StateHasChanged();
     }
     private async Task SelectProject(ProjectDto project)
     {
         selectedProject = project;
         State.SetProject(project);
-        templates = (await TemplateService.GetAllAsync()).Where(t => t.ProjectId == project.Id).ToList();
-        pages = new();
-    }
-
-
-    private async Task SelectTemplate(PageTemplateDto template)
-    {
-        selectedTemplate = template;
-        State.SetTemplate(template);
-        pages = (await PageService.GetAllAsync()).Where(p => p.PageTemplateId == template.Id).ToList();
+        var allPagesInProject = await PageService.GetAllAsync();
+        pages = allPagesInProject.Where(p => p.ProjectId == project.Id).ToList();
+        StateHasChanged();
     }
 
     private async Task SelectPage(PageDto page) 
-    { 
-        // selectedPage = page;
+    {
+        selectedPage = page;
         State.SetPage(page);
+
+        _workingCopy = GetActiveStyleModel();
 
         if (OnPageSelected.HasDelegate)
         {
             await OnPageSelected.InvokeAsync(page);
         }
     }
-
-
 
     private async Task SaveProject(ProjectDto project) 
     {
@@ -165,29 +255,13 @@
         }
         StateHasChanged();
     }
-    private async Task SaveTemplate(PageTemplateDto template) 
-    {
-        if (template.Id == 0)
-        {
-            if (selectedProject == null) return;
-            template.ProjectId = selectedProject.Id;
-            var createdTemplate = await TemplateService.CreatePageTemplateAsync(template);
-            templates.Add(createdTemplate);
-            templateMenuRef.CloseCreate();
-        }
-        else
-        {
-            await TemplateService.UpdateAsync(template);
-            templateMenuRef.StopEditing();
-        }
-        StateHasChanged();
-    }
+
     private async Task SavePage(PageDto page)
     {
         if (page.Id == 0)
         {
-            if (selectedTemplate == null) return;
-            page.PageTemplateId = selectedTemplate.Id;
+            if (selectedProject == null) return;
+            page.ProjectId = selectedProject.Id;
             var createdPage = await PageService.CreatePageAsync(page);
             pages.Add(createdPage);
             pageMenuRef.CloseCreate();
@@ -203,14 +277,7 @@
     {
         await ProjectService.Delete(project.Id);
         projects.Remove(project);
-        if (selectedProject?.Id == project.Id) { selectedProject = null; templates.Clear(); }
-    }
-
-    private async Task DeleteTemplate(PageTemplateDto template)
-    {
-        await TemplateService.Delete(template.Id);
-        templates.Remove(template);
-        if (selectedTemplate?.Id == template.Id) { selectedTemplate = null; pages.Clear(); }
+        if (selectedProject?.Id == project.Id) { selectedProject = null; pages.Clear(); }
     }
 
     private async Task DeletePage(PageDto page)
@@ -218,5 +285,82 @@
         await PageService.Delete(page.Id);
         pages.Remove(page);
         if (selectedPage?.Id == page.Id) { selectedPage = null;}
+    }
+
+    private StyleFormModel GetActiveStyleModel()
+    {
+        var json = State.ActiveStyleJson;
+        var model = JsonSerializer.Deserialize<StyleFormModel>(json) ?? new StyleFormModel();
+
+        _localBackgroundColor = model.BackgroundColor ?? "#000000";
+        _localTextColor = model.TextColor ?? "#ffffff";
+
+        return model;
+    }
+
+    private async Task SaveStyle(StyleFormModel? model)
+    {
+        string json = JsonSerializer.Serialize(model ?? _workingCopy ?? new StyleFormModel());
+        if (State.SelectedPage != null)
+        {
+            switch (State.ActiveSelection)
+            {
+                case ActiveArea.Header: State.SelectedPage.HeaderStyleJson = json; break;
+                case ActiveArea.Footer: State.SelectedPage.FooterStyleJson = json; break;
+                case ActiveArea.Main: State.SelectedPage.MainStyleJson = json; break;
+                case ActiveArea.Navigation: State.SelectedPage.NavStyleJson = json; break;
+            }
+        }
+        await State.TriggerSave();
+    }
+    private async Task HandleSaveAndSync(StyleFormModel model)
+    {
+        await SyncToWorkingCopy();
+
+        await SaveStyle(model);
+    }
+    private async Task OnCategoryChange(ChangeEventArgs e)
+    {
+        _isChangingCategory = true;
+        await SyncToWorkingCopy();
+        if (Enum.TryParse<Categories>(e.Value?.ToString(), out var selected))
+        { 
+            activeCategory = selected;
+            _workingCopy = GetActiveStyleModel();
+            _isChangingCategory = false;
+            StateHasChanged();
+        }
+    }
+    private async Task SyncToWorkingCopy()
+    {
+        if (_workingCopy != null)
+        {
+            _workingCopy.BackgroundColor = _localBackgroundColor;
+            _workingCopy.TextColor = _localTextColor;
+        }
+        StateHasChanged();
+    }
+
+    private string ConvertFontFamilyDisplay(FontFamilyOption font)
+    {
+        return font switch
+        {
+            FontFamilyOption.Arial => "Arial",
+            FontFamilyOption.Verdana => "Verdana",
+            FontFamilyOption.Helvetica => "Helvetica",
+            FontFamilyOption.Tahoma => "Tahoma",
+            FontFamilyOption.TrebuchetMS => "Trebuchet MS",
+            FontFamilyOption.TimesNewRoman => "Times New Roman",
+            FontFamilyOption.Georgia => "Georgia",
+            FontFamilyOption.CourierNew => "Courier New",
+            FontFamilyOption.Impact => "Impact",
+            FontFamilyOption.LucidaSans => "Lucida Sans",
+            _ => "Arial"
+        };
+    }
+
+    public void Dispose()
+    {
+        State.OnChange -= HandleStateChange;
     }
 }

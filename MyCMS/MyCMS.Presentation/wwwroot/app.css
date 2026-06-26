@@ -3,7 +3,7 @@
 
 
 html, body {
-    font-family: 'Quicksand', sans-serif !important
+    font-family: 'Quicksand', sans-serif;
 }
 
 a, .btn-link {
@@ -75,3 +75,8 @@ button[type="submit"].btn-primary {
         background-color: #00cbd3 !important;
         border-color: #00cbd3 !important;
     }
+::deep .test-container {
+    --container-font-family: var(--container-font-family, Arial);
+}
+
+   

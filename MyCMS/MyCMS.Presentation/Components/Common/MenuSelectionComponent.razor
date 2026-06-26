@@ -29,7 +29,6 @@
                             <button class="edit-trigger" @onclick="() => isEditing = true">✎</button>
                             <button class="delete-trigger" @onclick:stopPropagation="true" @onclick="() => DeleteItem(item)">🗑</button>
                             </div>
-
                         }
                     }
                 </li>
@@ -75,6 +74,7 @@
             await OnItemClick.InvokeAsync(item);
         }
     }
+
     private async Task DeleteItem(TItem item)
     {
         await OnItemDelete.InvokeAsync(item);

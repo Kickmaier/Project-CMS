@@ -1,0 +1,70 @@
+﻿@using MyCMS.Presentation.Components
+@using MyCMS.Presentation.Components.Layout
+@page "/{ProjectName}"
+@layout PublicLayout
+@rendermode InteractiveServer
+@inject IAppStateService State
+@inject IPublicService PublicService
+
+
+@if (isLoading)
+{
+    <p>Laddar...</p>
+}
+else if (projectNotFound)
+{
+    <p>Projektet "@ProjectName" hittades inte.</p>
+}
+else if (pages != null && pages.Any())
+{
+    <PageRenderComponent NavList="pages"
+    OnNavigate="NavigateToPage" 
+    Page="activePage"/>
+}
+
+@code {
+    [Parameter] public string ProjectName { get; set; }
+    private List<PageDto> pages;
+    private PageDto activePage;
+    private bool isLoading = true;
+    private bool projectNotFound = false;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        isLoading = true;
+        projectNotFound = false;
+        State.IsEditing = false;
+        var result = await PublicService.GetMenuAsync(ProjectName);
+
+        if (result == null || result.Count == 0)
+        {
+            projectNotFound = true;
+        }
+        else
+        {
+            pages = result; 
+            var firstPage = pages.OrderBy(p => p.NavOrder).First(); 
+            await LoadPage(firstPage.Id);
+        }
+        isLoading = false;
+    }
+
+    private async Task LoadPage(int id)
+    {
+        try
+        {
+            activePage = await PublicService.GetPageAsync(ProjectName, id);
+            State.SetPage(activePage);
+        }
+        catch
+        {
+            activePage = null;
+            State.SetPage(null);
+        }
+    }
+    public async Task NavigateToPage(PageDto page)
+    {
+        await LoadPage(page.Id);
+        State.SetPage(activePage);
+    }
+}
